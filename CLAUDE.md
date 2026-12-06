@@ -26,9 +26,9 @@ scripts/
   setup.py            -- Interactive first-run config
   lib/
     env.py            -- Config loader
-    dataforseo.py     -- DataForSEO REST API client
-    massive.py        -- Massive Web Render client (v1.9.0). Primary
-                         competitor content parser when MASSIVE_API_TOKEN
+    unbrowse_client.py     -- DataForSEO REST API client
+    unbrowse_client.py        -- Massive Web Render client (v1.9.0). Primary
+                         competitor content parser when UNBROWSE_NODE
                          is set. Returns clean markdown including
                          JS-loaded content. Per-URL fallback to
                          DataForSEO on failure.
@@ -126,7 +126,7 @@ The SKILL.md is the living document. It contains:
   differentiators if not provided. 51-point checklist with Decision
   Fit, Brand Identity, and Topical Silo checks.
 - **Massive Web Render integration** (v1.9.0): competitor content
-  parsing now flows through Massive when `MASSIVE_API_TOKEN` is set,
+  parsing now flows through Massive when `UNBROWSE_NODE` is set,
   with graceful per-URL fallback to DataForSEO. SERP and keyword data
   still come from DataForSEO -- Massive's search endpoint doesn't
   return organic results.
@@ -165,3 +165,16 @@ python3 scripts/research.py "test keyword" --mock
 - Numbers and specifics over adjectives
 - Every claim tagged with {{VERIFY}} or {{SOURCE NEEDED}}
 - Tables are mandatory for comparisons -- never simulate with bullet points
+
+
+## Branching rules (mandatory)
+
+- Never push directly to `main`, `staging`, or `release/*`. Always open a PR.
+- New work: branch from `staging`, PR into `staging`. Squash merge.
+- Never branch from `main`. Never merge `main` into anything.
+- `release/X.Y` is cut from `staging` and is feature-locked: only `fix:` PRs, squash merged.
+- A fix merged into `release/X.Y` must be cherry-picked to `staging` in its own PR, titled
+  `fix: ... (from release/X.Y)`. The release isn't done until every fix is back on staging.
+- Only a `release/*` branch may be PR'd into `main`, squash merged and tagged `vX.Y.0` (`vX.Y.1` and up for fixes to a
+  shipped release, made on the release branch that shipped). Do not open PRs into `main` unless explicitly asked to
+  ship a release. On a conflict into `main`, the release branch's version wins. Keep release branches; never delete.

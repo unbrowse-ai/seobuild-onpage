@@ -1,0 +1,26 @@
+{
+  "claim": "seobuild-onpage research.py runs live against local unbrowse-node and returns non-empty organic SERP and related keywords",
+  "test": [
+    "python3",
+    ".contracts/regressions/check_live_e2e.py"
+  ],
+  "requires": [
+    "seobuild-unbrowse-source"
+  ],
+  "uses_evidence_from": [
+    "seobuild-unbrowse-source"
+  ],
+  "inputs": [
+    "scripts/**"
+  ],
+  "role": "execution",
+  "against": "e606af79",
+  "verifier_inputs": [
+    ".contracts/regressions/check_live_e2e.py"
+  ],
+  "qualified": {
+    "at": "2026-12-06T13:59:32.001030+00:00",
+    "by": "pre-work",
+    "exit": 1
+  }
+}

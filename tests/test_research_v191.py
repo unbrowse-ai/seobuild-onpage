@@ -14,8 +14,8 @@ from research import (
     _normalize_domain,
     extract_missing_spokes,
 )
-from lib.massive import MassiveClient
-from lib.dataforseo import DataForSEOClient
+from lib.unbrowse_client import UnbrowseSEOClient
+from lib.unbrowse_client import UnbrowseSEOClient
 
 
 # --- _parse_differentiators ---------------------------------------------------
@@ -152,72 +152,6 @@ def test_missing_spokes_empty_inputs():
     assert extract_missing_spokes([None, None], [{"url": ""}, {"url": ""}], 3, 10) == []
 
 
-# --- MassiveClient link extraction --------------------------------------------
-
-def test_massive_parses_markdown_links():
-    md = """# Title
-
-See our [Long Term Parking](https://spothero.com/long-term) page
-or read about [Cell Phone Lots](https://spothero.com/cell-phone).
-
-Skip image: ![alt text](https://spothero.com/image.jpg)
-Skip hash: [back to top](#top)
-"""
-    out = MassiveClient._parse_markdown(md)
-    link_texts = [l["text"] for l in out["links"]]
-    assert "Long Term Parking" in link_texts
-    assert "Cell Phone Lots" in link_texts
-    # Image links and hash anchors must be filtered
-    assert "alt text" not in link_texts
-    assert "back to top" not in link_texts
-
-
-def test_massive_links_empty_when_no_links():
-    out = MassiveClient._parse_markdown("# Just a heading\n\nNo links here.")
-    assert out["links"] == []
-
-
-# --- DataForSEOClient link extraction -----------------------------------------
-
-def test_dataforseo_extracts_links_from_topic_tree():
-    page_content = {
-        "main_topic": [
-            {
-                "primary_content": [
-                    {
-                        "text": "See our parking options",
-                        "urls": [
-                            {"url": "/parking", "anchor_text": "parking options"},
-                            {"url": "/rates", "anchor_text": "rates"},
-                        ],
-                    }
-                ]
-            }
-        ],
-        "secondary_topic": [
-            {
-                "primary_content": [
-                    {
-                        "urls": [
-                            {"url": "/faq", "anchor_text": "FAQ"},
-                        ]
-                    }
-                ]
-            }
-        ],
-    }
-    links = DataForSEOClient._extract_links(page_content)
-    texts = [l["text"] for l in links]
-    assert "parking options" in texts
-    assert "rates" in texts
-    assert "FAQ" in texts
-
-
-def test_dataforseo_extract_links_empty():
-    assert DataForSEOClient._extract_links({}) == []
-    assert DataForSEOClient._extract_links({"main_topic": None}) == []
-
-
 if __name__ == "__main__":
     test_parse_differentiators_basic()
     test_parse_differentiators_handles_whitespace_and_empty()
@@ -231,8 +165,4 @@ if __name__ == "__main__":
     test_missing_spokes_keeps_only_same_domain_semantic()
     test_missing_spokes_respects_top_n_competitors()
     test_missing_spokes_empty_inputs()
-    test_massive_parses_markdown_links()
-    test_massive_links_empty_when_no_links()
-    test_dataforseo_extracts_links_from_topic_tree()
-    test_dataforseo_extract_links_empty()
     print("All tests passed.")

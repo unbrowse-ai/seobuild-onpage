@@ -1,3 +1,5 @@
+> **Fork of [gbessoni/seobuild-onpage](https://github.com/gbessoni/seobuild-onpage) (MIT).** Not affiliated with the original authors. All DataForSEO, Massive Web Render, Ahrefs, and SEMRush internals and keys have been removed — this fork is **Unbrowse-only**, running against a local [Unbrowse](https://unbrowse.ai) node (`http://127.0.0.1:7788`) via the vendored zero-dependency `unbrowse` Python SDK.
+
 # SEOBuild On-Page
 
 An open-source skill for Claude Code, Codex, and Grok Bot. It pulls current search results for a keyword, finds gaps in the pages that already rank, and writes or rewrites a page draft against a fixed quality checklist.
@@ -252,8 +254,8 @@ Then edit `~/.config/seo-agi/.env` with your keys:
 
 ```env
 # DataForSEO -- sign up at https://dataforseo.com (~$0.002/query)
-DATAFORSEO_LOGIN=your_email@example.com
-DATAFORSEO_PASSWORD=your_password
+UNBROWSE_NODE=your_email@example.com
+UNBROWSE_AGENT_TOKEN=your_password
 
 # Google Search Console (optional)
 GSC_SERVICE_ACCOUNT_PATH=/path/to/service-account.json

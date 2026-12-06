@@ -1,0 +1,25 @@
+{
+  "claim": "Zero DataForSEO/Massive/Ahrefs/SEMRush code or creds in seobuild-onpage, vendored SDK and governance present",
+  "test": [
+    "python3",
+    ".contracts/regressions/check_unbrowse_only.py"
+  ],
+  "inputs": [
+    "scripts/**",
+    "SKILL.md",
+    "README.md",
+    ".env.example",
+    "AGENTS.md",
+    ".github/workflows/main-source-guard.yml"
+  ],
+  "role": "source",
+  "against": "e606af79",
+  "verifier_inputs": [
+    ".contracts/regressions/check_unbrowse_only.py"
+  ],
+  "qualified": {
+    "at": "2026-12-06T13:59:31.069946+00:00",
+    "by": "pre-work",
+    "exit": 1
+  }
+}
