@@ -26,7 +26,8 @@ import argparse
 import json
 import re
 import sys
-import urllib.request
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib.unbrowse_client import UnbrowseSEOClient
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -112,11 +113,20 @@ def load_money_page(source: str) -> str:
     """Load money page from local path or URL. Returns raw markdown/HTML."""
     src = source.strip()
     if src.startswith(("http://", "https://")):
-        req = urllib.request.Request(
-            src, headers={"User-Agent": "seobuild-onpage/1.7.0"}
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.read().decode("utf-8", errors="ignore")
+        parsed = UnbrowseSEOClient().content_parse(src)
+        if not parsed:
+            return ""
+        parts = []
+        if parsed.get("title"):
+            parts.append(f"# {parsed['title']}")
+        for h in parsed.get("headings") or []:
+            if isinstance(h, str) and ":" in h:
+                lvl_str, _, text = h.partition(":")
+                lvl = int(lvl_str[1:]) if lvl_str.upper().startswith("H") and lvl_str[1:].isdigit() else 2
+                parts.append(f"{'#' * max(1, min(lvl, 6))} {text.strip()}")
+        if parsed.get("text"):
+            parts.append(str(parsed["text"]))
+        return "\n\n".join(parts)
     path = Path(src).expanduser()
     if not path.exists():
         raise FileNotFoundError(f"Money page not found: {path}")

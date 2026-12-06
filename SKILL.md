@@ -298,8 +298,8 @@ python3 "${SKILL_ROOT}/scripts/research.py" "<keyword>" --mock --output=compact
 Keys are loaded from `~/.config/seo-agi/.env` or environment variables:
 
 ```env
-DATAFORSEO_LOGIN=your_login
-DATAFORSEO_PASSWORD=your_password
+UNBROWSE_NODE=your_login
+UNBROWSE_AGENT_TOKEN=your_password
 GSC_SERVICE_ACCOUNT_PATH=/path/to/service-account.json
 ```
 
@@ -316,7 +316,7 @@ If the user has Ahrefs or SEMRush MCP servers connected, use them to supplement 
 
 | Priority | Source | What It Provides |
 |----------|--------|-----------------|
-| 1 | **Massive Web Render** (v1.9.0+) | Competitor content parsing only. Returns clean rendered markdown including JS-loaded content. Used when `MASSIVE_API_TOKEN` is set. Falls back to DataForSEO per-URL on failure. Does NOT provide SERP organic results. |
+| 1 | **Massive Web Render** (v1.9.0+) | Competitor content parsing only. Returns clean rendered markdown including JS-loaded content. Used when `UNBROWSE_NODE` is set. Falls back to DataForSEO per-URL on failure. Does NOT provide SERP organic results. |
 | 1 | DataForSEO | Live SERP, PAA, keyword volumes, content parsing (fallback when no Massive token). Required -- the SERP and keyword data path has no alternative today. |
 | 2 | Ahrefs MCP | Keyword difficulty, DR, traffic estimates, backlink data |
 | 3 | SEMRush MCP | Keyword analytics, organic research, domain overview |

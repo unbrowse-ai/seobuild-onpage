@@ -16,8 +16,8 @@ def analyze_serp(
     Analyze SERP results + parsed competitor content.
 
     Args:
-        serp_data: Output from DataForSEOClient.serp_live()
-        content_data: List of DataForSEOClient.content_parse() results
+        serp_data: Output from UnbrowseSEOClient.serp_live()
+        content_data: List of UnbrowseSEOClient.content_parse() results
             (one per organic result, may contain None for failed parses)
         target_keyword: The keyword being targeted
 

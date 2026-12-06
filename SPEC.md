@@ -25,8 +25,8 @@ SKILL.md (orchestrator, read by the agent at runtime)
   │
   ├── scripts/research.py          SERP + keyword + competitor content
   │     ├── lib/env.py             config + credential loader
-  │     ├── lib/dataforseo.py      DataForSEO REST client
-  │     ├── lib/massive.py         Massive Web Render client (v1.9.0)
+  │     ├── lib/unbrowse_client.py      DataForSEO REST client
+  │     ├── lib/unbrowse_client.py         Massive Web Render client (v1.9.0)
   │     └── lib/serp_analyze.py    intent detection + gap analysis
   │
   ├── scripts/gsc_pull.py          Search Console performance + ghost paths
@@ -45,7 +45,7 @@ SKILL.md (orchestrator, read by the agent at runtime)
 ## Content Parsing: Massive primary, DataForSEO fallback
 
 As of v1.9.0, competitor page content is parsed by **Massive Web Render** when
-`MASSIVE_API_TOKEN` is set, because it returns rendered markdown including
+`UNBROWSE_NODE` is set, because it returns rendered markdown including
 JavaScript-loaded content that DataForSEO's parser misses.
 
 Fallback is **per URL, not per run**: if Massive errors or returns empty for a
@@ -107,10 +107,10 @@ Same as above, plus:
 
 | Endpoint | Purpose | Used in |
 |---|---|---|
-| `/v3/serp/google/organic/live/advanced` | Organic results, PAA, `highlighted` snippet phrases | `dataforseo.py` |
-| `/v3/dataforseo_labs/google/related_keywords/live` | Related keywords, volume, difficulty | `dataforseo.py` |
-| `/v3/dataforseo_labs/google/keyword_suggestions/live` | Keyword ideation | `dataforseo.py` |
-| `/v3/on_page/content_parsing/live` | Competitor content (fallback parser) | `dataforseo.py` |
+| `/v3/serp/google/organic/live/advanced` | Organic results, PAA, `highlighted` snippet phrases | `unbrowse_client.py` |
+| `/v3/dataforseo_labs/google/related_keywords/live` | Related keywords, volume, difficulty | `unbrowse_client.py` |
+| `/v3/dataforseo_labs/google/keyword_suggestions/live` | Keyword ideation | `unbrowse_client.py` |
+| `/v3/on_page/content_parsing/live` | Competitor content (fallback parser) | `unbrowse_client.py` |
 
 **Response shape notes.** `content_parsing/live` does not return flat
 `h1`/`h2`/`h3` arrays. Headings live in `page_content.main_topic[]` and
@@ -123,7 +123,7 @@ array, not as inline `<b>` tags.
 **Google click redirects (v2.6.2).** Since late 2026 Google often serves
 organic results as `https://google.com/goto?url=<opaque>`, and DataForSEO
 passes that through as `url` with `domain` = `google.com`. The destination is
-encrypted in the link. `dataforseo.py` follows each redirect (Location headers
+encrypted in the link. `unbrowse_client.py` follows each redirect (Location headers
 only, never the page body), one at a time, and stops after two misses in a row,
 because Google follows only a few per burst and then serves its own page.
 Unresolved results keep the real domain from `breadcrumb` and an empty `url`,
@@ -133,10 +133,10 @@ and the content-parsing step reads the next result that has a real URL instead.
 
 | Endpoint | Purpose | Used in |
 |---|---|---|
-| `/browser?url=...&format=markdown&country=..` | Rendered page markdown | `massive.py` |
+| `/browser?url=...&format=markdown&country=..` | Rendered page markdown | `unbrowse_client.py` |
 
-`MassiveClient.content_parse()` returns the same shape as
-`DataForSEOClient._extract_content()` (`title`, `word_count`, `headings`,
+`UnbrowseSEOClient.content_parse()` returns the same shape as
+`UnbrowseSEOClient._extract_content()` (`title`, `word_count`, `headings`,
 `plain_text_size`, `links`) so it is a drop-in substitute.
 
 ## Google Search Console
@@ -173,10 +173,10 @@ The config directory name is `seo-agi`, hardcoded as `CONFIG_DIR` in
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATAFORSEO_LOGIN` / `DATAFORSEO_PASSWORD` | Yes | SERP, keywords, fallback content parsing |
-| `MASSIVE_API_TOKEN` | No | Primary content parser when present |
+| `UNBROWSE_NODE` / `UNBROWSE_AGENT_TOKEN` | Yes | SERP, keywords, fallback content parsing |
+| `UNBROWSE_NODE` | No | Primary content parser when present |
 | `GSC_SERVICE_ACCOUNT_PATH` | No | Search Console performance and ghost paths |
-| `AHREFS_API_KEY` / `SEMRUSH_API_KEY` | No | Supplementary keyword data |
+| `UNBROWSE_NODE` / `UNBROWSE_NODE` | No | Supplementary keyword data |
 
 ## Research output schema
 
@@ -266,10 +266,10 @@ found zero tests. Each file also still runs standalone and prints
 
 ```bash
 python3 tests/test_env.py
-python3 tests/test_dataforseo.py
+python3 tests/test_unbrowse_client.py
 python3 tests/test_dataforseo_nullsafe.py
 python3 tests/test_serp_analyze.py
-python3 tests/test_massive.py
+python3 tests/test_unbrowse_client.py
 python3 tests/test_research_v171.py
 python3 tests/test_research_v191.py
 python3 tests/test_research_v200.py

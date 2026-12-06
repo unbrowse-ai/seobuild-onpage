@@ -10,7 +10,7 @@ Usage:
 Options:
     --serp-depth=N       Number of SERP results to analyze (default: 10)
     --include-paa        Include People Also Ask extraction (default: true)
-    --location=CODE      DataForSEO location code (default: 2840 = US)
+    --location=CODE      Location code or 2-letter country code (default: 2840 = US)
     --language=CODE      Language code (default: en)
     --output=FORMAT      Output: json|compact|brief (default: compact)
     --save-dir=PATH      Save raw data (default: ~/.local/share/seo-agi/research/)
@@ -32,8 +32,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib.env import load_env, load_config, get_credentials, ensure_dirs
-from lib.dataforseo import DataForSEOClient
-from lib.massive import MassiveClient
+from lib.unbrowse_client import UnbrowseSEOClient
 from lib.serp_analyze import analyze_serp
 
 
@@ -128,7 +127,7 @@ def extract_target_ngrams(content_data: list, top_n_competitors: int = 3, top_k:
 
     Body text comes from each competitor's parsed `headings` (joined) plus,
     where available, the underlying topic primary_content -- which is what
-    DataForSEOClient._extract_content already aggregates into word_count.
+    UnbrowseSEOClient._extract_content already aggregates into word_count.
     Since we don't have raw body text in the parsed output, we use heading
     text as the canonical body proxy: headings carry the topic-load and are
     consistent across competitors. Future versions can extend this by
@@ -635,94 +634,23 @@ def run_research(args) -> dict:
     if args.mock:
         return load_mock_data(args.keyword, getattr(args, "affiliate_link", None))
 
-    if not creds["has_dataforseo"]:
-        print(
-            "NO_DATAFORSEO_CREDS: DataForSEO credentials not found.",
-            file=sys.stderr,
-        )
-        print(
-            "Falling back to mock data. For live research, add credentials to "
-            "~/.config/seo-agi/.env",
-            file=sys.stderr,
-        )
-        print(
-            "Or use Ahrefs/SEMRush MCP tools in Claude Code as alternative data sources.",
-            file=sys.stderr,
-        )
-        # Return a skeleton that the agent can fill in via MCP tools or WebSearch
-        return {
-            "keyword": args.keyword,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "source": "no-creds-fallback",
-            "location": location,
-            "language": language,
-            "primary_intent": "unknown",
-            "secondary_intent": "unknown",
-            "meta_entities": [],
-            "target_ngrams": {"bigrams": [], "trigrams": []},
-            "differentiators": _parse_differentiators(getattr(args, "differentiators", None)),
-            "missing_spokes": [],
-            "structural_directives": STRUCTURAL_DIRECTIVES,
-            "dom_nesting": {
-                "target_max_depth": 3,
-                "assessed_count": 0,
-                "flagged": [],
-                "status": "not_assessed (no-creds fallback)",
-            },
-            "affiliate": build_affiliate_block(getattr(args, "affiliate_link", None)),
-            "serp": {"organic": [], "paa": [], "featured_snippet": None},
-            "related_keywords": [],
-            "analysis": {
-                "keyword": args.keyword,
-                "intent": "unknown",
-                "word_count_stats": {},
-                "paa_questions": [],
-                "topic_frequency": [],
-                "heading_patterns": {},
-                "competitors_analyzed": 0,
-                "total_organic_results": 0,
-                "featured_snippet": None,
-            },
-            "_fallback_note": (
-                "No DataForSEO credentials. Use Ahrefs MCP, SEMRush MCP, "
-                "or WebSearch to gather competitive data manually."
-            ),
-        }
-
-    client = DataForSEOClient(
-        creds["dataforseo_login"], creds["dataforseo_password"]
-    )
-
-    # v1.9.0: Massive Web Render is the primary content parser when a
-    # token is configured. It returns clean rendered markdown including
-    # JS-loaded content, which DataForSEO's content_parsing/live misses.
-    # Falls back to DataForSEO on a per-URL basis if Massive errors out
-    # or returns empty, so a partial Massive outage doesn't break the run.
-    # SERP results and keyword data still come from DataForSEO -- Massive's
-    # /search endpoint only returns 'also-searched' suggestions, not
-    # organic results.
-    massive: Optional[MassiveClient] = (
-        MassiveClient(creds["massive_api_token"])
-        if creds.get("has_massive")
-        else None
+    client = UnbrowseSEOClient(
+        node_url=creds["unbrowse_node"],
+        agent_token=creds["unbrowse_agent_token"],
     )
     parsers_used: list[str] = []
 
-    # Step 1: SERP results
-    print(f"Fetching SERP for: {args.keyword}", file=sys.stderr)
+    # Step 1: SERP results via local Unbrowse node
+    print(f"Fetching SERP via Unbrowse for: {args.keyword}", file=sys.stderr)
     serp_data = client.serp_live(
         args.keyword, location, language, args.serp_depth
     )
 
-    # Step 2: Related keywords
-    print("Fetching related keywords...", file=sys.stderr)
+    # Step 2: Related keywords via Google Autocomplete through Unbrowse
+    print("Fetching related keywords via Unbrowse...", file=sys.stderr)
     related_kw = client.related_keywords(args.keyword, location, language)
 
-    # Step 3: Parse competitor content (top N). Massive first if available,
-    # DataForSEO as per-URL fallback.
-    # content_data stays index-aligned with organic. Results with no usable URL
-    # (an unresolved Google redirect, v2.6.2) are skipped without using up one
-    # of the content_depth slots, so the next real page is read instead.
+    # Step 3: Parse competitor content (top N) through Unbrowse.
     content_data = []
     organic = serp_data.get("organic", [])
     parse_count = min(args.content_depth, sum(1 for r in organic if r.get("url")))
@@ -737,36 +665,18 @@ def run_research(args) -> dict:
             continue
         parsed += 1
 
-        primary = "massive" if massive else "dataforseo"
         print(
-            f"Parsing content ({parsed}/{parse_count}, via {primary}): "
+            f"Parsing content ({parsed}/{parse_count}, via unbrowse): "
             f"{url[:70]}...",
             file=sys.stderr,
         )
 
-        content: Optional[dict] = None
-        if massive:
-            content = massive.content_parse(url)
-            if content and content.get("word_count", 0) > 0:
-                parsers_used.append("massive")
-            else:
-                # Massive returned nothing usable; fall back per-URL.
-                print(
-                    f"  Massive empty/failed for {url[:60]}; "
-                    f"falling back to DataForSEO",
-                    file=sys.stderr,
-                )
-                content = client.content_parse(url)
-                if content:
-                    parsers_used.append("dataforseo-fallback")
-        else:
-            content = client.content_parse(url)
-            if content:
-                parsers_used.append("dataforseo")
+        content: Optional[dict] = client.content_parse(url)
+        if content:
+            parsers_used.append("unbrowse")
 
         content_data.append(content)
 
-        # Merge content data back into organic result
         if content:
             organic[i]["word_count"] = content.get("word_count", 0)
             organic[i]["headings"] = content.get("headings", [])
@@ -803,7 +713,7 @@ def run_research(args) -> dict:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "location": location,
         "language": language,
-        "source": "dataforseo",
+        "source": "unbrowse",
         "content_parsers": dict(content_parser_summary),
         "primary_intent": primary_intent,
         "secondary_intent": secondary_intent,
@@ -901,11 +811,8 @@ def format_compact(research: dict) -> str:
     if related:
         lines.append(f"\n## Related Keywords (top 10)")
         for kw_data in related[:10]:
-            lines.append(
-                f"  - {kw_data['keyword']} "
-                f"(vol: {kw_data['volume']}, "
-                f"diff: {kw_data.get('difficulty', '?')})"
-            )
+            src = kw_data.get("source", "unbrowse")
+            lines.append(f"  - {kw_data['keyword']} ({src})")
 
     # Topics
     topics = analysis.get("topic_frequency", [])
